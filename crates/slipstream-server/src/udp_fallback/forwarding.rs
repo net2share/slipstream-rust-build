@@ -1,6 +1,7 @@
 use super::{FallbackManager, FallbackSession, MAX_UDP_PACKET_SIZE, NON_DNS_STREAK_THRESHOLD};
 use crate::server::{map_io, ServerError};
 use slipstream_core::{net::is_transient_udp_error, normalize_dual_stack_addr};
+use std::io::ErrorKind;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -149,7 +150,10 @@ async fn forward_fallback_replies(
                         }
                     }
                     Err(err) => {
-                        if is_transient_udp_error(&err) {
+                        // Refused: an earlier packet found the fallback service down.
+                        if is_transient_udp_error(&err)
+                            || err.kind() == ErrorKind::ConnectionRefused
+                        {
                             continue;
                         }
                         tracing::warn!(
