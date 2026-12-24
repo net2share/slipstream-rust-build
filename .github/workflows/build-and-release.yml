@@ -1,0 +1,89 @@
+name: Build and Release
+
+# Pull requests build and test the release binaries. Running the workflow by
+# hand on main also publishes them.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Build
+        run: ./scripts/build_release.sh
+
+      - name: Test on old and new systems
+        run: ./scripts/test_release.sh
+
+      - name: Prepare artifacts
+        run: |
+          mkdir artifacts
+          cp dist/slipstream-client artifacts/slipstream-client-linux-${{ matrix.arch }}
+          cp dist/slipstream-server artifacts/slipstream-server-linux-${{ matrix.arch }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: binaries-linux-${{ matrix.arch }}
+          path: artifacts/
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: binaries-*
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: artifacts
+        run: |
+          sha256sum slipstream-{client,server}-linux-{amd64,arm64} > SHA256SUMS
+          cat SHA256SUMS
+
+      # The release becomes visible only with all its files in place.
+      - name: Publish release
+        run: |
+          base="v$(date -u +'%Y.%m.%d')"
+          tag="$base"
+          suffix=0
+          tags="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+          while grep -qxF "$tag" <<<"$tags"; do
+            suffix=$((suffix + 1))
+            tag="$base.$suffix"
+          done
+          gh release create "$tag" --draft --title "$tag" --target "$GITHUB_SHA" --generate-notes artifacts/*
+          gh release edit "$tag" --draft=false --latest
