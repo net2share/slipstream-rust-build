@@ -150,10 +150,7 @@ async fn forward_fallback_replies(
                         }
                     }
                     Err(err) => {
-                        // Refused: an earlier packet found the fallback service down.
-                        if is_transient_udp_error(&err)
-                            || err.kind() == ErrorKind::ConnectionRefused
-                        {
+                        if is_transient_udp_error(&err) {
                             continue;
                         }
                         tracing::warn!(
@@ -161,6 +158,10 @@ async fn forward_fallback_replies(
                             client_addr,
                             err
                         );
+                        // An earlier packet found the fallback service down.
+                        if err.kind() == ErrorKind::ConnectionRefused {
+                            continue;
+                        }
                         break;
                     }
                 }
