@@ -1,5 +1,7 @@
 # Slipstream (Rust)
 
+# [Deprecation notice](https://github.com/Mygod/slipstream-rust/discussions/111)
+
 Slipstream is a high-performance DNS tunnel that carries QUIC packets over DNS queries and responses.
 This repository hosts the Rust rewrite of the [original C implementation](https://github.com/EndPositive/slipstream).
 
@@ -26,9 +28,12 @@ Initialize the picoquic submodule:
 git submodule update --init --recursive
 ```
 
-`cargo build` will auto-build picoquic via `./scripts/build_picoquic.sh` when
-libs are missing (outputs to `.picoquic-build/`). Set `PICOQUIC_AUTO_BUILD=0`
-to disable or see `docs/build.md` for manual control.
+On non-Windows hosts, `cargo build` will auto-build picoquic via
+`./scripts/build_picoquic.sh` when libs are missing (outputs to
+`.picoquic-build/`). For Windows MSVC targets, dot-source the helper in the
+same PowerShell session before building with Cargo. Use
+`. ./scripts/build_picoquic_windows.ps1` for x86_64, or pass `-Platform ARM64`
+for ARM64. See `docs/build.md` for details.
 
 Build the Rust binaries:
 
