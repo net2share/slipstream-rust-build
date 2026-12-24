@@ -80,7 +80,7 @@ jobs:
           base="v$(date -u +'%Y.%m.%d')"
           tag="$base"
           suffix=0
-          tags="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+          tags="$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$base" --jq '.[].ref | ltrimstr("refs/tags/")')"
           while grep -qxF "$tag" <<<"$tags"; do
             suffix=$((suffix + 1))
             tag="$base.$suffix"

@@ -53,8 +53,9 @@ for name in slipstream-client slipstream-server; do
     echo "${name} does not include OpenSSL" >&2
     exit 1
   fi
-  if ! grep -aq "OpenSSL ${OPENSSL_VERSION} " "${bin}"; then
-    echo "${name} does not include OpenSSL ${OPENSSL_VERSION}" >&2
+  openssl="$(grep -aoE 'OpenSSL [0-9]+\.[0-9]+\.[0-9]+[a-z]* ' "${bin}" | sort -u)" || true
+  if [[ "${openssl}" != "OpenSSL ${OPENSSL_VERSION} " ]]; then
+    echo "${name} should include only OpenSSL ${OPENSSL_VERSION}, found: ${openssl:-none}" >&2
     exit 1
   fi
   glibc="$(objdump -T "${bin}" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)"
