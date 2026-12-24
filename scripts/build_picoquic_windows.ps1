@@ -295,7 +295,6 @@ function Invoke-CMakePicoquicBuild {
     $cmakeArgs = @(
         "-S", $PicoquicDir,
         "-B", $BuildDir,
-        "-G", "Visual Studio 17 2022",
         "-A", $Platform,
         "-DPICOQUIC_FETCH_PTLS=ON",
         "-DBUILD_DEMO=OFF",
