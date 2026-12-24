@@ -66,16 +66,11 @@ impl FallbackManager {
             }
         }
 
-        let socket = if let Some(session) = self.sessions.get_mut(&peer) {
-            if let Ok(mut last_seen) = session.last_seen.lock() {
-                *last_seen = Instant::now();
-            }
-            session.socket.clone()
-        } else {
-            return None;
-        };
-
-        Some(socket)
+        let session = self.sessions.get(&peer)?;
+        if let Ok(mut last_seen) = session.last_seen.lock() {
+            *last_seen = Instant::now();
+        }
+        Some(session.socket.clone())
     }
 
     async fn create_session(&mut self, peer: SocketAddr) -> Result<(), ServerError> {
