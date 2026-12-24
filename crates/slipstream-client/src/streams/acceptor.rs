@@ -216,16 +216,12 @@ impl AcceptorGate {
                     drop(stream);
                     return true;
                 };
-                if command_tx
+                command_tx
                     .send(Command::NewStream {
                         stream,
                         reservation,
                     })
-                    .is_err()
-                {
-                    return false;
-                }
-                true
+                    .is_ok()
             }
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {
                 drop(reservation);

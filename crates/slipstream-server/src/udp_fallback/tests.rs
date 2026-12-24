@@ -352,3 +352,27 @@ async fn fallback_session_expires_before_forwarding() {
         }
     }
 }
+
+#[tokio::test]
+async fn fallback_session_survives_refused_packet() {
+    let main_socket = Arc::new(TokioUdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let peer: SocketAddr = "127.0.0.1:9".parse().unwrap();
+    let fallback_socket = TokioUdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let fallback_addr = fallback_socket.local_addr().unwrap();
+    let mut manager = FallbackManager::new(main_socket, fallback_addr, false);
+    let mut buf = [0u8; 64];
+
+    manager.handle_non_dns(b"before", peer).await;
+    let (_, source) = recv_with_timeout(&fallback_socket, &mut buf).await;
+
+    drop(fallback_socket);
+    manager.handle_non_dns(b"refused", peer).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!manager.sessions[&peer].reply_task.is_finished());
+
+    let fallback_socket = TokioUdpSocket::bind(fallback_addr).await.unwrap();
+    manager.handle_non_dns(b"after", peer).await;
+    let (size, source_after) = recv_with_timeout(&fallback_socket, &mut buf).await;
+    assert_eq!(&buf[..size], b"after");
+    assert_eq!(source_after, source);
+}

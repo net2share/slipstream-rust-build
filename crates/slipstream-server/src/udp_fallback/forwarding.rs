@@ -1,6 +1,7 @@
 use super::{FallbackManager, FallbackSession, MAX_UDP_PACKET_SIZE, NON_DNS_STREAK_THRESHOLD};
 use crate::server::{map_io, ServerError};
 use slipstream_core::{net::is_transient_udp_error, normalize_dual_stack_addr};
+use std::io::ErrorKind;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -66,16 +67,11 @@ impl FallbackManager {
             }
         }
 
-        let socket = if let Some(session) = self.sessions.get_mut(&peer) {
-            if let Ok(mut last_seen) = session.last_seen.lock() {
-                *last_seen = Instant::now();
-            }
-            session.socket.clone()
-        } else {
-            return None;
-        };
-
-        Some(socket)
+        let session = self.sessions.get(&peer)?;
+        if let Ok(mut last_seen) = session.last_seen.lock() {
+            *last_seen = Instant::now();
+        }
+        Some(session.socket.clone())
     }
 
     async fn create_session(&mut self, peer: SocketAddr) -> Result<(), ServerError> {
@@ -162,6 +158,10 @@ async fn forward_fallback_replies(
                             client_addr,
                             err
                         );
+                        // An earlier packet found the fallback service down.
+                        if err.kind() == ErrorKind::ConnectionRefused {
+                            continue;
+                        }
                         break;
                     }
                 }
